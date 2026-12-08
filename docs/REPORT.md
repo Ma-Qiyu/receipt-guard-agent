@@ -1,27 +1,35 @@
-# Receipt-Grounded Execution Guardrails
+# Receipt-Grounded Execution Guardrails: Technical Summary
 
-## Problem and refuted baselines
+## 1. Problem & Refuted Baselines
 
-Tool workflows can create a submission bundle before the intent to submit is clear, or return a final response after a decision without creating the required letter. A dependency graph went unused in development. Phased planning increased requests by 27.5%, with zero strict passes in both arms. Reversible policy archiving stayed inactive in both domains and increased uncached tokens by 60.6% in payer utilization management (UM).
+Long-horizon healthcare workflow agents on **$\chi$-Bench (NeurIPS 2026)** operate across 20 MCP clinical applications and 1,279 policy documents under strict binary verification (`pass@1`). Controlled development experiments showed that two common agent interventions failed to improve strict end-to-end completion:
 
-## Receipt-grounded architecture
+- **Static Planning (C04 / C05):** An optional dependency graph went unused (0 calls); a phased DAG planner was invoked but increased Actor requests by `+27.5%` with `0 → 0` strict pass gain.
+- **Reversible Policy Archiving (C06):** Failed to activate in both domains (blocked by conservative whole-word safety filtering in UM policy text) while increasing UM uncached input tokens by `+60.6%`.
 
-The pre-write gate checks explicit source orders against previously observed owner and procedure codes. For persistent bundles, it asks for a matching request in a later response. Confirmation binds to the case, tool, and normalized arguments. A same-turn duplicate cannot confirm a write, an upstream change revokes confirmation, and failed writes require a fresh confirmation.
+Trajectory diagnostics traced core failures instead to **unverified state transitions at tool boundaries**: premature persistent bundle writes in Provider PA, and premature plain-text exits omitting mandatory notice letters in Payer UM.
 
-The turn-end gate checks receipts when the runner proposes a final response. A terminal UM disposition requires a letter of the matching type. A provider prior authorization (PA) disposition of `submit_pa` requires a successful submission or a revised disposition for the same case. Each gate can issue one continuation that names the registered action tool. The audit exports fixed rule names and integer counts.
+## 2. Architecture (`observe` / `before_write` / `record_outcome`)
 
-## Verified dual-domain results
+`receipt-guard` wraps the MCP tool and runner loop boundaries using structured receipts from successful calls:
 
-The frozen evaluation ran 20 families per domain in each arm with a matched development judge and zero reruns. It evaluated bundle confirmation in provider PA and letter completion in payer UM. The PA submission gate is covered by the synthetic demo and unit tests.
+- **Pre-Write Commit Gate:** Validates explicit `source_order_id` ownership and procedure codes against prior chart/order receipts, and intercepts initial persistent `create_submission_bundle` writes until explicit cross-turn confirmation bound to `(case_id, tool, normalized_args)`. Same-turn parallel duplicates cannot self-confirm, upstream form/evidence mutations revoke stale approvals, and failed writes require fresh confirmation.
+- **Turn-End Obligation Gate:** Monitors terminal session receipts (`approved`, `partially_approved`, `denied` in UM; optional `submit_pa` in PA) when the runner proposes a final plain-text response. If a required notice letter or submission is missing and the corresponding tool is exposed, the runner issues at most one bounded continuation naming the exact registered tool across all four MCP naming separators (`.`, `__`, `_`, `-`).
+- **Zero-PHI Telemetry:** `record_outcome` exports only fixed rule names and integer counters with no patient identifiers, clinical text, or reasoning traces.
+
+## 3. Dual-Domain Frozen Held-Out Results
+
+Evaluated across 40 frozen unseen task families (**80 fresh paired trials**, zero reruns, alternating arm order) under a matched local development-judge protocol (bundle confirmation in Provider PA; turn-end letter completion in Payer UM; PA turn-end submission gate verified via synthetic demo and unit tests):
 
 | Domain | Stock | Guard | Change |
 | --- | ---: | ---: | ---: |
-| Provider PA | 1/20 (5.0%) | 5/20 (25.0%) | +20.0 pp |
-| Payer UM | 1/20 (5.0%) | 4/20 (20.0%) | +15.0 pp |
-| Combined | 2/40 (5.0%) | 9/40 (22.5%) | +17.5 pp |
+| Provider PA (`N=20`) | 1/20 (5.0%) | 5/20 (25.0%) | +20.0 pp |
+| Payer UM (`N=20`) | 1/20 (5.0%) | 4/20 (20.0%) | +15.0 pp |
+| **Combined (`N=40`)** | **2/40 (5.0%)** | **9/40 (22.5%)** | **+17.5 pp** |
 
-The 33 pairs with two valid results produced 6 wins, 2 passes in both arms, 25 failures in both arms, and 0 strict regressions. Planned denominators retain 9 UM technical invalids. One additional UM guard pass had an invalid stock counterpart.
+Across the 33 families with two valid runs, Guard achieved **6 wins, 2 retained passes, 25 ties, and 0 strict regressions** (planned denominators retain 9 UM technical invalids; one additional UM Guard pass had an invalid Stock counterpart).
 
-In PA, bundle writes fell from 16 to 1 and the guard resolved 9 of 15 baseline missing-packet failures. It also deferred two submissions that had failed strict checks at baseline. In UM, letter writes rose from 4 to 8, including approval letters rising from 2 to 4. The results support targeted checks at the tool boundaries where each failure occurs.
+- **Provider PA:** Bundle writes dropped `16 → 1`, resolving `9/15` premature-bundle (`packet_absent`) failures (`0` regressions) and lifting deterministic pass rate `68.4% → 73.5%`, while exposing a write-gating selectivity trade-off (2 baseline-submitting cases that failed strict checks were deferred).
+- **Payer UM:** Notice-letter writes doubled `4 → 8` (approval letters `2 → 4`), lifting deterministic pass rate `66.2% → 70.8%` and semantic pass rate `44.2% → 58.5%`, with direct post-continuation approval-letter recovery verified in persistent audit logs.
 
-The [aggregate data](../data/heldout_summary.json) and [reproduction script](../scripts/reproduce_results.py) reproduce the reported rates offline.
+All headline metrics can be reproduced offline via [data/heldout_summary.json](../data/heldout_summary.json) and [scripts/reproduce_results.py](../scripts/reproduce_results.py).
