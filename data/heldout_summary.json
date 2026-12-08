@@ -1,0 +1,54 @@
+{
+  "protocol": {
+    "evaluation": "matched development judge",
+    "reruns": 0
+  },
+  "domains": {
+    "Provider PA": {
+      "planned_per_arm": 20,
+      "non_smoke_per_arm": 19,
+      "strict_passes": {"stock": 1, "guard": 5},
+      "non_smoke_strict_passes": {"stock": 1, "guard": 5},
+      "valid_pair_counts": {"wins": 4, "both_pass": 1, "both_fail": 15, "regressions": 0},
+      "technical_invalids": {"stock": 0, "guard": 0},
+      "deterministic_pass_pct": {"stock": 68.37, "guard": 73.48},
+      "bundle_writes": {"stock": 16, "guard": 1},
+      "packet_absence": {"fixed": 9, "baseline_failures": 15, "broken": 0},
+      "mean_uncached_tokens_pct_change": -9.9
+    },
+    "Payer UM": {
+      "planned_per_arm": 20,
+      "non_smoke_per_arm": 19,
+      "strict_passes": {"stock": 1, "guard": 4},
+      "non_smoke_strict_passes": {"stock": 1, "guard": 4},
+      "valid_pair_counts": {"wins": 2, "both_pass": 1, "both_fail": 10, "regressions": 0},
+      "technical_invalids": {"stock": 4, "guard": 5},
+      "deterministic_pass_pct": {"stock": 66.2, "guard": 70.8},
+      "semantic_pass_pct": {"stock": 44.2, "guard": 58.5},
+      "letter_writes": {"stock": 4, "guard": 8},
+      "approval_letter_writes": {"stock": 2, "guard": 4}
+    }
+  },
+  "method_progression": [
+    {
+      "stage": "C04/C05",
+      "method": "Dependency graph and phased planning",
+      "result": "C04 graph unused. C05 requests +27.5%, strict passes 0 → 0."
+    },
+    {
+      "stage": "C06",
+      "method": "Reversible policy archiving",
+      "result": "Inactive in both domains. UM uncached tokens +60.6%."
+    },
+    {
+      "stage": "C07",
+      "method": "Pre-write bundle confirmation",
+      "domain": "Provider PA"
+    },
+    {
+      "stage": "S2 Turn-End",
+      "method": "Continue after an unfinished terminal decision",
+      "domain": "Payer UM"
+    }
+  ]
+}
